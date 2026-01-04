@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CO₂ Lebensmittel-Herkunftsrechner</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: linear-gradient(to bottom right, #e0e7ff, #f5e0ff); margin:0; padding:0; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; background: #fff; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+    h1,h2 { text-align: center; }
+    select, input { padding: 8px; border-radius: 8px; border: 1px solid #ccc; width: 100%; margin-bottom: 10px; }
+    .grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); margin-bottom: 30px; }
+    .card { padding: 20px; background: #f7f7f7; border-radius: 15px; text-align: center; height: auto; overflow: visible; margin-bottom: 20px; }
+    .sources { color: #888; font-size: 0.9em; text-align: center; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🌍 CO₂ Lebensmittel-Herkunftsrechner</h1>
+    <div class="grid">
+      <div>
+        <label>Herkunftsland:</label>
+        <select id="country"></select>
+      </div>
+      <div>
+        <label>Lebensmittel:</label>
+        <select id="product"></select>
+      </div>
+      <div>
+        <label>Gewicht (kg):</label>
+        <input type="number" id="weight" value="1">
+      </div>
+      <div>
+        <label>Transportmodus:</label>
+        <select id="transport"></select>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card" id="emissionsCard">
+        <h2>CO₂ Emissionen</h2>
+        <p id="productionCO2">Produktion: 0 kg CO₂e</p>
+        <p id="transportCO2">Transport: 0 kg CO₂e</p>
+        <p id="totalCO2">Gesamt: 0 kg CO₂e</p>
+        <p id="carEquivalent">Autofahrt äquivalent: 0 km</p>
+      </div>
+      <div class="card" id="costCard">
+        <h2>Kostenübersicht</h2>
+        <p id="productionCost">Produktionskosten: 0 €</p>
+        <p id="transportCost">Transportkosten: 0 €</p>
+        <p id="totalCost">Endpreis: 0 €</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🥗 Vergleich: Mischkost vs. vegane Ernährung</h2>
+      <p>Mischkost verursacht deutlich mehr CO₂ als vegane Ernährung. 1 kg Rindfleisch erzeugt etwa 27 kg CO₂e, während 1 kg Gemüse bei rund 2 kg CO₂e liegt. Eine vegane Ernährung spart durchschnittlich 40–70% CO₂ ein, abhängig von Auswahl und Herkunft der Lebensmittel.</p>
+      <p>Zudem benötigt die Fleischproduktion große Mengen Futtermittel, Wasser und Landfläche. Eine rein pflanzliche Ernährung senkt diese Ressourcenbelastung erheblich und reduziert gleichzeitig Methan- und Lachgasemissionen.</p>
+    </div>
+
+    <div class="card">
+      <h2>🇩🇪 Durchschnittlicher CO₂-Ausstoß pro Deutschem</h2>
+      <p>Der durchschnittliche CO₂-Ausstoß pro Person in Deutschland liegt bei etwa 10–11 Tonnen CO₂e pro Jahr. Davon entfallen rund 15–20 % allein auf die Ernährung. Dieser Anteil umfasst den gesamten Lebenszyklus von Lebensmitteln – von der landwirtschaftlichen Produktion über Verarbeitung und Transport bis hin zu Verpackung und Lagerung.</p>
+      <p>Im Vergleich zu Bereichen wie Wohnen, Mobilität oder Stromverbrauch ist Ernährung zwar nicht der größte Emissionstreiber, stellt aber einen konstanten und alltäglichen Faktor dar. Besonders relevant ist, dass sich Emissionen im Ernährungsbereich relativ einfach beeinflussen lassen, etwa durch bewusste Kaufentscheidungen oder die Vermeidung von Lebensmittelabfällen.</p>
+      <p>Auch Herkunft, Transportwege und Produktionsmethoden spielen eine Rolle: Importierte Lebensmittel mit langen Transportwegen oder energieintensiver Verarbeitung erhöhen den CO₂-Fußabdruck zusätzlich. Eine klimabewusste Ernährung kann daher einen spürbaren Beitrag zur Reduktion der persönlichen Gesamtemissionen leisten.</p>
+    </div>
+
+    <div class="card">
+      <h2>📊 CO₂-Ausstoß durch Transport abhängig vom Herkunftsland</h2>
+      <canvas id="co2Chart"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>🚚 Vergleich der Transportarten</h2>
+      <p>Dieses Diagramm zeigt den relativen CO₂-Ausstoß der verschiedenen Transportarten für das ausgewählte Gewicht.</p>
+      <canvas id="transportChart"></canvas>
+    </div>
+
+    <div class="sources">
+      <p>Quellen: Umweltbundesamt, FAO, wissenschaftliche Studien zu CO₂-Emissionen von Lebensmitteln</p>
+    </div>
+  </div>
+
+  <script>
+    const countries = ['Niederlande','Frankreich','Spanien','Italien','Polen','Schweden','Großbritannien','USA','Kanada','Mexiko','Brasilien','Argentinien','China','Indien','Vietnam','Thailand','Japan','Südkorea','Australien','Neuseeland','Südafrika','Kenia','Ägypten','Türkei','Marokko','Chile','Peru','Kolumbien','Saudi-Arabien','VAE','Iran','Pakistan','Philippinen','Malaysia','Indonesien','Singapur','Norwegen','Finnland','Dänemark','Portugal','Ungarn','Tschechien','Slowakei','Ukraine'];
+    const products = ['Rindfleisch','Schweinefleisch','Hähnchen','Gemüse','Reis','Milchprodukte','Fisch','Getreide','Obst','Hülsenfrüchte'];
+    const transports = ['LKW','Schiff','Bahn','Flugzeug','Durchschnitt'];
+
+    const countryDistances = {Niederlande:400,Frankreich:800,Spanien:1500,Italien:1200,Polen:800,Schweden:1200,'Großbritannien':1000,USA:6500,Kanada:6200,Mexiko:9200,Brasilien:9500,Argentinien:11500,China:8200,Indien:7000,Vietnam:9000,Thailand:8800,Japan:9500,'Südkorea':9000,Australien:16000,Neuseeland:18000,'Südafrika':9400,Kenia:6000,Ägypten:3500,'Türkei':2500,Marokko:2200,Chile:12500,Peru:11000,Kolumbien:9000,'Saudi-Arabien':4500,'VAE':4800,Iran:4200,Pakistan:5200,Philippinen:9800,Malaysia:9500,Indonesien:10500,Singapur:10300,Norwegen:1400,Finnland:1600,Dänemark:500,Portugal:2000,Ungarn:900,Tschechien:650,Slowakei:720,Ukraine:1500};
+    const productionFactors = {Rindfleisch:27,Schweinefleisch:12.1,Hähnchen:6.9,Gemüse:2,Reis:4,Milchprodukte:3.2,Fisch:5.5,Getreide:1.4,Obst:1.1};
+    const transportFactors = {'LKW':0.09,'Schiff':0.01,'Bahn':0.02,'Flugzeug':1.3,'Durchschnitt':0.35};
+    const productionCosts = {Rindfleisch:4.67,Schweinefleisch:2.67,Hähnchen:2,Gemüse:1.2,Reis:1,Milchprodukte:1.5,Fisch:3.5,Getreide:0.8,Obst:1.0};
+    const transportCosts = {'LKW':0.002,'Schiff':0.0004,'Bahn':0.001,'Flugzeug':0.02,'Durchschnitt':0.0015}; // €/kg/km
+
+    const countrySelect = document.getElementById('country');
+    const productSelect = document.getElementById('product');
+    const transportSelect = document.getElementById('transport');
+
+    
+countrySelect.innerHTML = `
+  <optgroup label="Europa">
+    <option>Niederlande</option>
+    <option>Frankreich</option>
+    <option>Spanien</option>
+    <option>Italien</option>
+    <option>Polen</option>
+    <option>Schweden</option>
+    <option>Großbritannien</option>
+    <option>Norwegen</option>
+    <option>Finnland</option>
+    <option>Dänemark</option>
+    <option>Portugal</option>
+    <option>Ungarn</option>
+    <option>Tschechien</option>
+    <option>Slowakei</option>
+    <option>Ukraine</option>
+  </optgroup>
+  <optgroup label="Nordamerika">
+    <option>USA</option>
+    <option>Kanada</option>
+    <option>Mexiko</option>
+  </optgroup>
+  <optgroup label="Südamerika">
+    <option>Brasilien</option>
+    <option>Argentinien</option>
+    <option>Chile</option>
+    <option>Peru</option>
+    <option>Kolumbien</option>
+  </optgroup>
+  <optgroup label="Asien">
+    <option>China</option>
+    <option>Indien</option>
+    <option>Vietnam</option>
+    <option>Thailand</option>
+    <option>Japan</option>
+    <option>Südkorea</option>
+    <option>Saudi-Arabien</option>
+    <option>VAE</option>
+    <option>Iran</option>
+    <option>Pakistan</option>
+    <option>Philippinen</option>
+    <option>Malaysia</option>
+    <option>Indonesien</option>
+    <option>Singapur</option>
+  </optgroup>
+  <optgroup label="Afrika">
+    <option>Südafrika</option>
+    <option>Kenia</option>
+    <option>Ägypten</option>
+    <option>Marokko</option>
+  </optgroup>
+  <optgroup label="Ozeanien">
+    <option>Australien</option>
+    <option>Neuseeland</option>
+  </optgroup>`;
+    products.forEach(p => productSelect.innerHTML += `<option>${p}</option>`);
+    transports.forEach(t => transportSelect.innerHTML += `<option>${t}</option>`);
+
+    function formatKg(x){ return `${x.toFixed(2)} kg CO₂e`; }
+    function formatPrice(x){ return `${x.toFixed(2)} €`; }
+
+    const updateValues = () => {
+      const country = countrySelect.value;
+      const product = productSelect.value;
+      const transport = transportSelect.value;
+      const weight = parseFloat(document.getElementById('weight').value) || 1;
+
+      const prodCO2 = (productionFactors[product] || 2.5) * weight;
+      const transportCO2 = (transportFactors[transport] || 0.35) * weight/1000 * (countryDistances[country] || 3000);
+      const totalCO2 = prodCO2 + transportCO2;
+      const carEquivalent = totalCO2 / 0.120;
+
+      document.getElementById('productionCO2').innerText = `Produktion: ${formatKg(prodCO2)}`;
+      document.getElementById('transportCO2').innerText = `Transport: ${formatKg(transportCO2)}`;
+      document.getElementById('totalCO2').innerText = `Gesamt: ${formatKg(totalCO2)}`;
+      document.getElementById('carEquivalent').innerText = `Autofahrt äquivalent: ${carEquivalent.toFixed(0)} km`;
+
+      const prodCost = (productionCosts[product] || 2.5) * weight;
+      const transCost = (transportCosts[transport] || 0.0015) * weight * (countryDistances[country] || 3000);
+      const totalCost = prodCost + transCost;
+
+      document.getElementById('productionCost').innerText = `Produktionskosten: ${formatPrice(prodCost)}`;
+      document.getElementById('transportCost').innerText = `Transportkosten: ${formatPrice(transCost)}`;
+      document.getElementById('totalCost').innerText = `Endpreis: ${formatPrice(totalCost)}`;
+    };
+
+    // Chart: sorted descending by transport CO2 for selected transport and weight
+    const ctx = document.getElementById('co2Chart').getContext('2d');
+
+    const sortedDataCalc = () => countries.map(c => ({
+      country: c,
+      value: (transportFactors[transportSelect.value] || 0.35) * (parseFloat(document.getElementById('weight').value) || 1) / 1000 * (countryDistances[c] || 3000)
+    })).sort((a,b)=>b.value-a.value);
+
+    let sortedDataInit = sortedDataCalc();
+
+    const co2Chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: sortedDataInit.map(d=>d.country),
+        datasets: [{ label: 'Transport CO₂ (kg)', data: sortedDataInit.map(d=>d.value), backgroundColor: 'rgba(136,132,216,0.7)'}]
+      },
+      options: { responsive:true, scales:{ y:{ beginAtZero:true, title:{ display:true, text:'CO₂ in kg' } } } }
+    });
+
+    // Transportarten-Vergleich
+    const tctx = document.getElementById('transportChart').getContext('2d');
+
+    const transportChart = new Chart(tctx, {
+      type: 'bar',
+      data: {
+        labels: transports,
+        datasets: [{
+          label: 'CO₂-Ausstoß je Transportart (kg)',
+          data: transports.map(t => (transportFactors[t] || 0.35) * (parseFloat(document.getElementById('weight').value) || 1)),
+          backgroundColor: ['#4ade80','#60a5fa','#fbbf24','#f87171','#a78bfa']
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: { beginAtZero: true, title: { display: true, text: 'CO₂ in kg' } }
+        }
+      }
+    });
+
+    function updateChart(){
+      const updated = sortedDataCalc();
+      co2Chart.data.labels = updated.map(d=>d.country);
+      co2Chart.data.datasets[0].data = updated.map(d=>d.value);
+      co2Chart.update();
+
+      // update transport comparison chart
+      transportChart.data.datasets[0].data = transports.map(t =>
+        (transportFactors[t] || 0.35) * (parseFloat(document.getElementById('weight').value) || 1)
+      );
+      transportChart.update();
+    }
+
+    // wire events
+    countrySelect.addEventListener('change', () => { updateValues(); updateChart(); });
+    productSelect.addEventListener('change', () => { updateValues(); updateChart(); });
+    transportSelect.addEventListener('change', () => { updateValues(); updateChart(); });
+    document.getElementById('weight').addEventListener('input', () => { updateValues(); updateChart(); });
+
+    // initial
+    updateValues();
+    updateChart();
+  </script>
+</body>
+</html>
